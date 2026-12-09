@@ -122,9 +122,12 @@ def _device_diagnostics(coordinator: AquareaDataUpdateCoordinator) -> dict[str, 
         ),
     )
 
+    # device_info.status_data_mode is the mode the device was created with; the
+    # device's own value changes to CACHED when the live read failed.
     status = _attrs(
         device,
         (
+            "status_data_mode",
             "mode",
             "operation_status",
             "temperature_outdoor",
