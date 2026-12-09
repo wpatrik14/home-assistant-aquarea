@@ -32,6 +32,7 @@ async def _setup(
     # Explicit values for the properties aioaquarea-ng 1.4.0 added, which the
     # spec'd mock would otherwise return as truthy MagicMocks.
     device_info.status_data_mode = aioaquarea.StatusDataMode.LIVE
+    device.status_data_mode = aioaquarea.StatusDataMode.LIVE
     device_info.connection_status = 0
     device_info.dhw_flag = False
     device.water_pressure = 1.5
@@ -100,6 +101,7 @@ async def test_config_entry_diagnostics(
     assert device["device_info"]["model"] == "WH-TEST"
     assert device["device_info"]["has_tank"] is True
     assert device["device_info"]["status_data_mode"] == "LIVE"
+    assert device["status"]["status_data_mode"] == "LIVE"
     assert device["device_info"]["device_id"] == REDACTED
     assert device["status"]["mode"] == "HEAT"
     assert device["status"]["bivalent_actual"] == 1
@@ -192,3 +194,24 @@ async def test_device_diagnostics_other_device_is_empty(
     )
 
     assert result["devices"] == []
+
+
+async def test_diagnostics_show_cached_status_data(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_aquarea_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    mock_device_info: MagicMock,
+    mock_device: MagicMock,
+) -> None:
+    """A device that fell back to cached data is reported as CACHED."""
+    await _setup(hass, mock_config_entry, mock_device_info, mock_device)
+    mock_device.status_data_mode = aioaquarea.StatusDataMode.CACHED
+
+    result = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    (device,) = result["devices"]
+    assert device["status"]["status_data_mode"] == "CACHED"
+    assert device["device_info"]["status_data_mode"] == "LIVE"
