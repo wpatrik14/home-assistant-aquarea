@@ -17,6 +17,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .compat import NativeTemperatureCompat
 from .const import HEATING, IDLE
 from .coordinator import AquareaConfigEntry, AquareaDataUpdateCoordinator
 from .entity import AquareaBaseEntity
@@ -47,7 +48,7 @@ async def async_setup_entry(
     )
 
 
-class WaterHeater(AquareaBaseEntity, WaterHeaterEntity):
+class WaterHeater(NativeTemperatureCompat, AquareaBaseEntity, WaterHeaterEntity):
     """Representation of a Aquarea sensor."""
 
     _attr_has_entity_name = True
@@ -58,7 +59,7 @@ class WaterHeater(AquareaBaseEntity, WaterHeaterEntity):
 
         self._attr_translation_key = "tank"
         self._attr_unique_id = f"{super().unique_id}_tank"
-        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
+        self._attr_native_temperature_unit = UnitOfTemperature.CELSIUS
         self._attr_supported_features = (
             WaterHeaterEntityFeature.TARGET_TEMPERATURE
             | WaterHeaterEntityFeature.OPERATION_MODE
@@ -117,8 +118,10 @@ class WaterHeater(AquareaBaseEntity, WaterHeaterEntity):
     def _update_temperature(self) -> None:
         self._attr_min_temp = self.coordinator.device.tank.heat_min
         self._attr_max_temp = self.coordinator.device.tank.heat_max
-        self._attr_target_temperature = self.coordinator.device.tank.target_temperature
-        self._attr_current_temperature = self.coordinator.device.tank.temperature
+        self._attr_native_target_temperature = (
+            self.coordinator.device.tank.target_temperature
+        )
+        self._attr_native_current_temperature = self.coordinator.device.tank.temperature
 
     async def _schedule_refresh(self, delay: float = 10.0) -> None:
         """Schedule a single coordinator refresh after a short delay."""
@@ -142,8 +145,8 @@ class WaterHeater(AquareaBaseEntity, WaterHeaterEntity):
                 self.coordinator.device.device_id,
                 str(temperature),
             )
-            old_temperature = self._attr_target_temperature
-            self._attr_target_temperature = temperature
+            old_temperature = self._attr_native_target_temperature
+            self._attr_native_target_temperature = temperature
             self.async_write_ha_state()
 
             try:
@@ -153,7 +156,7 @@ class WaterHeater(AquareaBaseEntity, WaterHeaterEntity):
                     )
                 )
             except Exception:
-                self._attr_target_temperature = old_temperature
+                self._attr_native_target_temperature = old_temperature
                 self.async_write_ha_state()
                 raise
 
