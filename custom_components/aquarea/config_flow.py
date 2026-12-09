@@ -16,7 +16,6 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from homeassistant.helpers.typing import UNDEFINED
 import voluptuous as vol
 
 from .const import (
@@ -205,16 +204,16 @@ class AquareaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, entry: ConfigEntry, username: str, password: str
     ) -> ConfigFlowResult:
         """Store the verified credentials and reload the entry."""
-        title: Any = UNDEFINED
+        title_update: dict[str, Any] = {}
         if entry.title == entry.data.get(CONF_USERNAME):
             # The title was derived from the username; keep it that way.
-            title = username
+            title_update["title"] = username
         return self.async_update_reload_and_abort(
             entry,
             unique_id=username.strip().lower(),
-            title=title,
             data=self._login_data(entry, username, password),
             reason="reconfigure_successful",
+            **title_update,
         )
 
     async def async_step_mfa_sms(

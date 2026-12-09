@@ -27,6 +27,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .compat import NativeTemperatureCompat
 from .const import DOMAIN
 from .coordinator import AquareaConfigEntry, AquareaDataUpdateCoordinator
 from .entity import AquareaBaseEntity
@@ -160,7 +161,7 @@ def get_update_operation_mode_from_hvac_mode(mode: HVACMode) -> UpdateOperationM
     return UpdateOperationMode.OFF
 
 
-class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
+class HeatPumpClimate(NativeTemperatureCompat, AquareaBaseEntity, ClimateEntity):
     """The ClimateEntity that controls one zone of the Aquarea heat pump. Some settings are shared between zones. The entity, the library and the API will keep a consistent state between zones."""
 
     zone_id: int
@@ -169,7 +170,7 @@ class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
         """Initialize the climate entity."""
         super().__init__(coordinator)
         self._zone_id = zone_id
-        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
+        self._attr_native_temperature_unit = UnitOfTemperature.CELSIUS
         zone = self.coordinator.device.zones.get(zone_id)
         self._attr_name = zone.name
         self._attr_unique_id = f"{super().unique_id}_climate_{zone_id}"
@@ -226,7 +227,7 @@ class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
         self._attr_icon = (
             "mdi:hvac-off" if device.mode == ExtendedOperationMode.OFF else "mdi:hvac"
         )
-        self._attr_current_temperature = zone.temperature
+        self._attr_native_current_temperature = zone.temperature
         if device.support_special_status:
             self._attr_preset_mode = SPECIAL_STATUS_REVERSE_LOOKUP.get(
                 device.special_status
@@ -251,7 +252,7 @@ class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
             self._attr_max_temp = zone.temperature
             self._attr_min_temp = zone.temperature
 
-        self._attr_target_temperature = (
+        self._attr_native_target_temperature = (
             zone.cool_target_temperature
             if device.mode
             in (
@@ -334,8 +335,8 @@ class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
             )
 
             # Optimistic update
-            old_temp = self._attr_target_temperature
-            self._attr_target_temperature = temperature
+            old_temp = self._attr_native_target_temperature
+            self._attr_native_target_temperature = temperature
             self.async_write_ha_state()
 
             try:
@@ -348,7 +349,7 @@ class HeatPumpClimate(AquareaBaseEntity, ClimateEntity):
                 _LOGGER.error(
                     "Failed to set temperature to %s, rolling back", temperature
                 )
-                self._attr_target_temperature = old_temp
+                self._attr_native_target_temperature = old_temp
                 self.async_write_ha_state()
                 raise
 

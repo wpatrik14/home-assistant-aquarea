@@ -287,8 +287,8 @@ def main():
             obj._attr_hvac_action,
             obj._attr_min_temp,
             obj._attr_max_temp,
-            obj._attr_target_temperature,
-            obj._attr_current_temperature,
+            obj._attr_native_target_temperature,
+            obj._attr_native_current_temperature,
             obj._attr_icon,
             obj.writes,
         )
@@ -300,7 +300,11 @@ def main():
         obj = _climate(mode, _zone())
         check(
             f"{mode.name}: cool limits and target",
-            (obj._attr_min_temp, obj._attr_max_temp, obj._attr_target_temperature)
+            (
+                obj._attr_min_temp,
+                obj._attr_max_temp,
+                obj._attr_native_target_temperature,
+            )
             == (5, 20, 18),
             f"got={vars(obj)}",
         )
