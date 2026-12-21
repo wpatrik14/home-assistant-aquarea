@@ -28,6 +28,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
     mock_restore_cache,
+    mock_restore_cache_with_extra_data,
 )
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
@@ -1449,3 +1450,83 @@ async def test_the_fetch_gate_stops_a_run_when_the_login_starts_backing_off(
     assert tracker.state["failures"] == 2
     assert tracker.retry_at == later + timedelta(hours=2)
     assert hass.data[DOMAIN].get(coordinator_module.LIFETIME_BLOCKED_UNTIL) is None
+
+
+@pytest.mark.parametrize(
+    ("state", "unit"),
+    [("9999500", "Wh"), ("9999.5", "kWh"), ("9.9995", "MWh")],
+)
+async def test_the_restored_value_is_read_in_its_unit(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    world: World,
+    mock_config_entry: MockConfigEntry,
+    state: str,
+    unit: str,
+) -> None:
+    """A state saved by an earlier version, possibly in a converted unit."""
+    mock_restore_cache(hass, [State(HEATING, state, {"unit_of_measurement": unit})])
+    await setup_entry(hass, mock_config_entry, freezer, NOW)
+    assert value(hass, HEATING) == 9999.5
+
+
+async def test_a_converted_unit_does_not_inflate_the_value(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    world: World,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The sensor switched to Wh keeps its value over a restart."""
+    registry = er.async_get(hass)
+    entry = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{DEVICE_ID}_heating_lifetime_energy_consumption",
+        suggested_object_id=HEATING.split(".")[1],
+    )
+    registry.async_update_entity_options(
+        entry.entity_id, "sensor", {"unit_of_measurement": "Wh"}
+    )
+    mock_restore_cache(hass, [State(HEATING, "9999500", {"unit_of_measurement": "Wh"})])
+    await setup_entry(hass, mock_config_entry, freezer, NOW)
+    assert value(hass, HEATING) == 9999500.0
+
+
+async def test_the_floor_is_restored_from_the_stored_native_value(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    world: World,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The stored value is in kWh, whatever unit the state was shown in."""
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(HEATING, "unavailable"),
+                {"native_value": 9999.5, "native_unit_of_measurement": "kWh"},
+            )
+        ],
+    )
+    await setup_entry(hass, mock_config_entry, freezer, NOW)
+    assert value(hass, HEATING) == 9999.5
+
+
+async def test_the_floor_is_kept_while_the_value_is_unknown(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    world: World,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """A restart before the history is read must not forget the floor."""
+    mock_restore_cache(hass, [State(HEATING, "9999.5")])
+    world.hold = asyncio.Event()
+    await setup_entry(hass, mock_config_entry, freezer, NOW, wait=False)
+    assert value(hass, HEATING) == "unknown"
+    entity = hass.data["entity_components"]["sensor"].get_entity(HEATING)
+    assert entity.extra_restore_state_data.as_dict() == {
+        "native_value": 9999.5,
+        "native_unit_of_measurement": "kWh",
+    }
+    world.hold.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
