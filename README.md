@@ -16,7 +16,7 @@ The integration uses [aioaquarea-ng](https://github.com/wpatrik14/aioaquarea) (a
 This integration is actively maintained. Please report any issues you find and any feedback you may have. Thanks!
 
 ## Features
-* Climate entity per device zone that allows you to control the operation mode, read the current temperature of the water in the device/zone and (if the zone supports it), change the target temperature. In auto mode the `auto_mode` attribute (`heat` or `cool`) shows which side the heat pump has switched to, even while it is idle.
+* Climate entity per device zone that allows you to control the operation mode, read the current temperature of the water in the device/zone and (if the zone supports it), change the target temperature. In auto mode the `auto_mode` attribute (`heat` or `cool`) shows which side the heat pump has switched to, even while it is idle. `climate.turn_off` and `climate.turn_on` switch that zone only (the other zones and the hot water tank stay as they are); a zone turned on uses the unit's current heat, cool or auto mode.
 * Sensor entity for the outdoor temperature.
 * Sensor entity per zone for the zone temperature reported by the device. For zones that use a water temperature sensor this is the water (flow) temperature (inferred); for other sensor types it may be a room temperature.
 * Water heater entity for the hot water tank (if the device has one), that allows you to control the operation mode (enabled/disabled) and read the current temperature of the water in the tank.

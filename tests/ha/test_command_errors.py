@@ -101,12 +101,12 @@ COMMANDS = [
     ),
     pytest.param(
         _service(CLIMATE_DOMAIN, SERVICE_TURN_OFF, CLIMATE),
-        "turn_off",
+        "set_mode",
         id="climate_turn_off",
     ),
     pytest.param(
         _service(CLIMATE_DOMAIN, SERVICE_TURN_ON, CLIMATE),
-        "turn_on",
+        "set_mode",
         id="climate_turn_on",
     ),
     pytest.param(
@@ -154,6 +154,8 @@ async def test_failing_command_raises_translated_error(
     key: str,
 ) -> None:
     """Each platform's command failure carries the translation key and the cause."""
+    # climate.turn_on sends nothing to a zone that is already on.
+    mock_device.zones[1].operation_status = aioaquarea.OperationStatus.OFF
     await _setup(hass, mock_config_entry)
     getattr(mock_device, method).side_effect = error
 

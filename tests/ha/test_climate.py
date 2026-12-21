@@ -12,6 +12,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import aioaquarea
+from aioaquarea import UpdateOperationMode
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.climate import (
     ATTR_CURRENT_TEMPERATURE,
@@ -432,10 +433,10 @@ async def test_set_preset_mode_failure_rolls_back(
 
 
 @pytest.mark.parametrize(
-    ("service", "method", "start_mode", "expected"),
+    ("service", "sent", "start_mode", "expected"),
     [
-        (SERVICE_TURN_ON, "turn_on", HVACMode.OFF, HVACMode.HEAT),
-        (SERVICE_TURN_OFF, "turn_off", HVACMode.HEAT, HVACMode.OFF),
+        (SERVICE_TURN_ON, UpdateOperationMode.HEAT, HVACMode.OFF, HVACMode.HEAT),
+        (SERVICE_TURN_OFF, UpdateOperationMode.OFF, HVACMode.HEAT, HVACMode.OFF),
     ],
 )
 async def test_turn_on_off(
@@ -445,11 +446,11 @@ async def test_turn_on_off(
     mock_device: MagicMock,
     freezer: FrozenDateTimeFactory,
     service: str,
-    method: str,
+    sent: UpdateOperationMode,
     start_mode: HVACMode,
     expected: HVACMode,
 ) -> None:
-    """Turning on shows heat and turning off shows off until the next refresh."""
+    """Turning on or off changes this zone only, not the whole unit."""
     await _setup(hass, mock_config_entry)
     if start_mode is HVACMode.OFF:
         mock_device.zones[1].operation_status = aioaquarea.OperationStatus.OFF
@@ -458,17 +459,19 @@ async def test_turn_on_off(
 
     await _call(hass, service)
 
-    getattr(mock_device, method).assert_awaited_once_with()
+    mock_device.set_mode.assert_awaited_once_with(sent, 1)
+    mock_device.turn_on.assert_not_awaited()
+    mock_device.turn_off.assert_not_awaited()
     assert hass.states.get(ENTITY_ID).state == expected
 
 
 @pytest.mark.parametrize(
-    ("service", "method", "start_mode"),
+    ("service", "start_mode"),
     [
         # Each case starts from the opposite of the optimistic value, so a
         # missing rollback is visible: turn_on shows HEAT, turn_off shows OFF.
-        (SERVICE_TURN_ON, "turn_on", HVACMode.OFF),
-        (SERVICE_TURN_OFF, "turn_off", HVACMode.HEAT),
+        (SERVICE_TURN_ON, HVACMode.OFF),
+        (SERVICE_TURN_OFF, HVACMode.HEAT),
     ],
 )
 async def test_turn_on_off_failure_rolls_back(
@@ -478,7 +481,6 @@ async def test_turn_on_off_failure_rolls_back(
     mock_device: MagicMock,
     freezer: FrozenDateTimeFactory,
     service: str,
-    method: str,
     start_mode: HVACMode,
 ) -> None:
     """When the cloud rejects turning on or off, the old mode comes back."""
@@ -487,7 +489,7 @@ async def test_turn_on_off_failure_rolls_back(
         mock_device.zones[1].operation_status = aioaquarea.OperationStatus.OFF
         await _poll(hass, freezer)
     assert hass.states.get(ENTITY_ID).state == start_mode
-    getattr(mock_device, method).side_effect = aioaquarea.ApiError("500", "x")
+    mock_device.set_mode.side_effect = aioaquarea.ApiError("500", "x")
 
     with pytest.raises(HomeAssistantError):
         await _call(hass, service)
