@@ -120,7 +120,7 @@ async def test_poll_raises_issue_without_reauth_and_recovers(
     await _setup(hass, mock_config_entry)
     assert _issue(hass, mock_config_entry) is None
 
-    mock_device.refresh_data.side_effect = ERROR
+    mock_aquarea_client.get_device.side_effect = ERROR
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -129,7 +129,7 @@ async def test_poll_raises_issue_without_reauth_and_recovers(
     assert _reauth_flows(hass) == []
     assert _issue(hass, mock_config_entry) is not None
 
-    mock_device.refresh_data.side_effect = None
+    mock_aquarea_client.get_device.side_effect = None
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()

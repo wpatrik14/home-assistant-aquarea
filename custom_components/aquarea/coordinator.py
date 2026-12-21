@@ -645,27 +645,15 @@ class AquareaDataUpdateCoordinator(DataUpdateCoordinator[aioaquarea.Device]):
             now = dt_util.now()
 
             # 1. Fetch Main Device & Zone Details (Every 1 minute - the coordinator's tick)
-            # We always re-fetch the device to ensure all internal objects (like zones) are correctly updated
+            # A new device object, with one status request. No consumption
+            # interval: the consumption is fetched below, on its own cadence.
+            # An expired token is handled by the library (it logs in again, or
+            # waits for a just issued one, and repeats the request).
             _LOGGER.debug("Fetching device and zones data from Cloud API (1m interval)")
             self._device = await self._client.get_device(
                 device_info=self._device_info,
-                consumption_refresh_interval=timedelta(
-                    minutes=15
-                ),  # Not used by library for fetching, but kept for compatibility
                 timezone=dt_util.get_time_zone(self.hass.config.time_zone),
             )
-
-            try:
-                await self._device.refresh_data()
-            except aioaquarea.AuthenticationError:
-                _LOGGER.debug("Token expired during refresh, logging in again")
-                await self._async_login()
-                self._device = await self._client.get_device(
-                    device_info=self._device_info,
-                    consumption_refresh_interval=timedelta(minutes=15),
-                    timezone=dt_util.get_time_zone(self.hass.config.time_zone),
-                )
-                await self._device.refresh_data()
 
             # 2. Fetch monthly consumption (used by the month-to-date sensors)
             # The month is the cloud's (UTC, see statistics.cloud_date), and

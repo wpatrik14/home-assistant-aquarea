@@ -83,7 +83,7 @@ Config Flow (config_flow.py)
 ```
 
 ### Coordinator Polling Intervals
-- **1 minute**: device state (`device.refresh_data()`)
+- **1 minute**: device state (`client.get_device()`, one status request)
 - **15 minutes** (default, configurable, minimum 15): energy consumption (daily and monthly)
 
 ### Entity Pattern

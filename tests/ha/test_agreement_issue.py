@@ -76,7 +76,7 @@ async def test_poll_raises_issue_and_recovers(
     await _setup(hass, mock_config_entry)
     assert _issue(hass, mock_config_entry) is None
 
-    mock_device.refresh_data.side_effect = aioaquarea.AgreementNotAcceptedError()
+    mock_aquarea_client.get_device.side_effect = aioaquarea.AgreementNotAcceptedError()
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -84,7 +84,7 @@ async def test_poll_raises_issue_and_recovers(
     assert mock_config_entry.state is ConfigEntryState.LOADED
     assert _issue(hass, mock_config_entry) is not None
 
-    mock_device.refresh_data.side_effect = None
+    mock_aquarea_client.get_device.side_effect = None
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
