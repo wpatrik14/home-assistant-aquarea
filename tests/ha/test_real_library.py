@@ -10,9 +10,11 @@ from collections.abc import Generator
 from datetime import timedelta
 from unittest.mock import patch
 
+import aiohttp
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -333,3 +335,50 @@ async def test_first_install_never_publishes_zero(
 
     expected = ["unknown", "5.0"] if first_fetch_fails else ["5.0"]
     assert list(dict.fromkeys(states)) == expected
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), aiohttp.ServerDisconnectedError()])
+@pytest.mark.parametrize(
+    ("domain", "entity_id", "attempt", "back"),
+    [
+        (
+            "select",
+            "select.heat_pump_quiet_mode",
+            ("select_option", {"option": "level1"}),
+            ("select_option", {"option": "off"}),
+        ),
+        (
+            "select",
+            "select.heat_pump_powerful",
+            ("select_option", {"option": "on-30m"}),
+            ("select_option", {"option": "off"}),
+        ),
+        (
+            "switch",
+            "switch.heat_pump_force_heater",
+            ("turn_on", {}),
+            ("turn_off", {}),
+        ),
+        ("water_heater", TANK, ("turn_off", {}), ("turn_on", {})),
+        ("climate", "climate.heat_pump_down", ("turn_off", {}), ("turn_on", {})),
+    ],
+)
+async def test_switching_back_after_an_unanswered_command_is_sent(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    mock_config_entry: MockConfigEntry,
+    domain: str,
+    entity_id: str,
+    attempt: tuple[str, dict],
+    back: tuple[str, dict],
+    error: Exception,
+) -> None:
+    """The unit may have got the command, so the way back is not "no change"."""
+    await _setup(hass, mock_config_entry)
+    cloud.command_errors = [error]
+
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, domain, attempt[0], entity_id, **attempt[1])
+    await _call(hass, domain, back[0], entity_id, **back[1])
+
+    assert len(cloud.commands) == 1

@@ -401,6 +401,9 @@ class HeatPumpClimate(NativeTemperatureCompat, AquareaBaseEntity, ClimateEntity)
         if (
             zone.operation_status == OperationStatus.ON
             and device.operation_status == OperationStatus.ON
+            # A command that failed may have switched it off all the same.
+            and not device.command_unconfirmed("operation_status")
+            and not device.command_unconfirmed("operation_status", self._zone_id)
         ):
             return
         current = get_hvac_mode_from_ext_op_mode(

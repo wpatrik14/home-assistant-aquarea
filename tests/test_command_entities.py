@@ -10,7 +10,8 @@ covers the rest of those entities:
   optimistic value, writes state, sends the matching enum and schedules one
   delayed refresh, which clears the optimistic value and forces a refetch;
 - selects (quiet mode, powerful time): an unknown option or the current one
-  sends nothing; a new option is mapped through the lookup table and sent;
+  sends nothing (unless a failed command left it unconfirmed); a new option is
+  mapped through the lookup table and sent;
   `current_option` prefers the optimistic value;
 - the defrost button requests a defrost unless one is already running;
 - the binary sensors report the device's error flag and defrost status.
@@ -83,9 +84,13 @@ async def _no_sleep(delay):
 class _Device:
     device_id = "dev"
 
-    def __init__(self, **state):
+    def __init__(self, unconfirmed=(), **state):
         self.sent = []
+        self.unconfirmed = set(unconfirmed)
         self.__dict__.update(state)
+
+    def command_unconfirmed(self, field):
+        return field in self.unconfirmed
 
     def __getattr__(self, name):
         if name.startswith(("set_", "request_")):
@@ -309,6 +314,17 @@ def main():
             f"{name}: refresh clears optimistic and refreshes",
             obj._optimistic_option is None and len(obj.coordinator.refreshes) == 1,
             f"opt={obj._optimistic_option!r} refreshes={obj.coordinator.refreshes}",
+        )
+
+    # The current option is sent while a failed command left it unconfirmed.
+    for name, cls in selects.items():
+        attr, setter, current, _, _ = cases[name]
+        device = _Device(unconfirmed={attr}, **{attr: current})
+        asyncio.run(cls(device).async_select_option("off"))
+        check(
+            f"{name}: current option after a failed command is sent",
+            device.sent == [(setter, current)],
+            f"sent={device.sent}",
         )
 
     obj = selects["AquareaPowerfulTimeSelect"](_Device(powerful_time=PowerfulTime.OFF))

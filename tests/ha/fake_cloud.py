@@ -98,6 +98,8 @@ class FakeCloud:
             }
         ]
         self.commands: list[dict[str, Any]] = []
+        #: Raised by the next commands: they fail without an answer.
+        self.command_errors: list[Exception] = []
         self.requests: Counter[str] = Counter()
         self.logins = 0
         #: Answers still to give as "token expired", per kind of request.
@@ -124,6 +126,8 @@ class FakeCloud:
             return _Response(401, {"code": 4100, "message": "Token expires"})
         if kind == "month" and self.month_fails:
             return _Response(502, {})
+        if kind == "command" and self.command_errors:
+            raise self.command_errors.pop(0)
         if kind == "command":
             body = dict(kwargs["json"]["bodyParam"])
             body.pop("gwid")

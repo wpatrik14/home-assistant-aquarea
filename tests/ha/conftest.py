@@ -118,6 +118,7 @@ def mock_device() -> MagicMock:
     device.holiday_timer = aioaquarea.HolidayTimer.OFF
     device.powerful_time = aioaquarea.PowerfulTime.OFF
     device.special_status = None
+    device.command_unconfirmed.return_value = False
     device.support_special_status = True
     return device
 

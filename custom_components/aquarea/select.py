@@ -93,7 +93,10 @@ class AquareaQuietModeSelect(AquareaBaseEntity, SelectEntity):
         if (quiet_mode := QUIET_MODE_LOOKUP.get(option)) is None:
             return
 
-        if quiet_mode is self.coordinator.device.quiet_mode:
+        device = self.coordinator.device
+        if quiet_mode is device.quiet_mode and not device.command_unconfirmed(
+            "quiet_mode"
+        ):
             return
 
         _LOGGER.debug(
@@ -150,7 +153,10 @@ class AquareaPowerfulTimeSelect(AquareaBaseEntity, SelectEntity):
         if (powerful_time := POWERFUL_TIME_LOOKUP.get(option)) is None:
             return
 
-        if powerful_time is self.coordinator.device.powerful_time:
+        device = self.coordinator.device
+        if powerful_time is device.powerful_time and not device.command_unconfirmed(
+            "powerful_time"
+        ):
             return
 
         _LOGGER.debug(
