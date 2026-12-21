@@ -264,6 +264,9 @@
       }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "Für dieses Konto wurde keine Wärmepumpe zurückgegeben. Neuer Versuch folgt."
+        },
         "lifetime_sync_running": {
             "message": "Der Verbrauchsverlauf wird gerade gelesen. Versuchen Sie es erneut, wenn er fertig ist."
         },

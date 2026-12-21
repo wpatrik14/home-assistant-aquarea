@@ -264,6 +264,9 @@
       }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "No se ha devuelto ninguna bomba de calor para esta cuenta. Reintentando."
+        },
         "lifetime_sync_running": {
             "message": "El historial de consumo se está leyendo ahora. Inténtelo de nuevo cuando termine."
         },

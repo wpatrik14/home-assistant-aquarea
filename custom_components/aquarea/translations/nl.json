@@ -264,6 +264,9 @@
         }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "Voor dit account is geen warmtepomp teruggegeven. Er wordt opnieuw geprobeerd."
+        },
         "lifetime_sync_running": {
             "message": "De verbruiksgeschiedenis wordt nu gelezen. Probeer het opnieuw als dit klaar is."
         },

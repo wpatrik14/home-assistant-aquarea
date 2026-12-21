@@ -264,6 +264,9 @@
       }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "A fiókhoz nem érkezett vissza hőszivattyú. Újrapróbálkozás."
+        },
         "lifetime_sync_running": {
             "message": "A fogyasztási előzmények olvasása éppen folyamatban van. Próbálja újra, amikor végzett."
         },

@@ -284,6 +284,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: AquareaConfigEntry) -> b
         # Get all the devices, we will filter the disabled ones later
         devices = await client.get_devices()
         async_clear_agreement_issue(hass, entry)
+        if not devices:
+            # Loading without devices would leave the entry without entities
+            # until a reload; a retry reads the list again.
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN, translation_key="no_devices"
+            )
 
         # One coordinator per device; the platforms read them from the
         # entry's runtime_data.
