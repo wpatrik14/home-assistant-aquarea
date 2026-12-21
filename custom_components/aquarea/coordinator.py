@@ -138,6 +138,8 @@ class AquareaDataUpdateCoordinator(DataUpdateCoordinator[aioaquarea.Device]):
         # Cached consumption results (lists of Consumption objects from aioaquarea.statistics)
         self._month_consumption = None
         self._last_monthly_fetch_time: datetime | None = None
+        # When a monthly fetch last brought nothing back, or None.
+        self._monthly_failed_at: datetime | None = None
         # The first day of the cloud month the cached list was fetched for,
         # which the month-to-date sensors show (see consumption_month).
         self._consumption_month: date | None = None
@@ -244,8 +246,15 @@ class AquareaDataUpdateCoordinator(DataUpdateCoordinator[aioaquarea.Device]):
         the start had its last hour by then).
 
         Within a month the list is refetched every consumption interval, and
-        as soon as the cloud's date changes.
+        as soon as the cloud's date changes. A fetch that brought nothing
+        back is repeated after the interval (at most an hour), not on every
+        poll.
         """
+        failed_at = self._monthly_failed_at
+        if failed_at is not None and now - failed_at < min(
+            timedelta(minutes=self.consumption_interval), timedelta(hours=1)
+        ):
+            return None
         shown = self._consumption_month
         last_fetch = self._last_monthly_fetch_time
         settle = timedelta(hours=YESTERDAY_REFETCH_HOURS)
@@ -666,11 +675,18 @@ class AquareaDataUpdateCoordinator(DataUpdateCoordinator[aioaquarea.Device]):
                 )
                 month_date_str = month.strftime("%Y%m01")
                 try:
-                    self._month_consumption = await self._client.get_device_consumption(
+                    records = await self._client.get_device_consumption(
                         self._device.long_id, DateType.MONTH, month_date_str
                     )
-                    self._last_monthly_fetch_time = now
-                    self._consumption_month = month
+                    # aioaquarea returns None on HTTP and network errors, and
+                    # when the cloud has no data: keep the cached month then.
+                    if records is None:
+                        self._monthly_failed_at = now
+                    else:
+                        self._month_consumption = records
+                        self._last_monthly_fetch_time = now
+                        self._consumption_month = month
+                        self._monthly_failed_at = None
                 except aioaquarea.AuthenticationError as ex:
                     # Since aioaquarea-ng 1.2.0 auth errors are raised by consumption
                     # calls (they used to return None). Credential failures must not

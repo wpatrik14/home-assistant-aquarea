@@ -202,6 +202,7 @@ def _poll(exc, consumption=False):
     obj._client = _Client(exc)
     obj._client.consumption = consumption
     obj._last_monthly_fetch_time = None
+    obj._monthly_failed_at = None
     obj._consumption_month = None
     obj.consumption_interval = 15
     obj._month_consumption = None
