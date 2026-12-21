@@ -264,6 +264,9 @@
         }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "Dla tego konta nie zwrócono żadnej pompy ciepła. Ponawianie próby."
+        },
         "lifetime_sync_running": {
             "message": "Historia zużycia jest właśnie odczytywana. Spróbuj ponownie po jej zakończeniu."
         },

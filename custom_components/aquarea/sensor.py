@@ -9,18 +9,25 @@ from typing import Any, Self
 
 import aioaquarea
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
     SensorExtraStoredData,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy, UnitOfPressure, UnitOfTemperature
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    UnitOfEnergy,
+    UnitOfPressure,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter
 
 from .const import LIFETIME_TODAY_SETTLE
 from .coordinator import AquareaConfigEntry, AquareaDataUpdateCoordinator
@@ -670,11 +677,17 @@ class EnergyAccumulatedConsumptionSensor(
             self._accumulated_period_being_processed = (
                 sensor_data.accumulated_period_being_processed
             )
-        if self._attr_native_value is None:
-            self._attr_native_value = 0
         if self._accumulated_period_being_processed is None:
             self._accumulated_period_being_processed = 0
         await super().async_added_to_hass()
+        # Show the month already fetched. Without one the sensor keeps the
+        # restored value, or stays unknown: a 0 here would make the recorder
+        # count the whole month to date as new consumption.
+        if (
+            self.coordinator.consumption_month is not None
+            and self.coordinator.month_consumption
+        ):
+            self._handle_coordinator_update()
 
     @property
     def extra_restore_state_data(self) -> AquareaAccumulatedSensorExtraStoredData:
@@ -826,7 +839,7 @@ class EnergyConsumptionSensor(AquareaBaseEntity, SensorEntity):
         super()._handle_coordinator_update()
 
 
-class EnergyLifetimeSensor(AquareaEnergySensor, SensorEntity, RestoreEntity):
+class EnergyLifetimeSensor(AquareaEnergySensor, RestoreSensor):
     """All the energy consumed since the cloud's first record.
 
     The sum of the finished months, kept in storage, and the month being
@@ -853,16 +866,46 @@ class EnergyLifetimeSensor(AquareaEnergySensor, SensorEntity, RestoreEntity):
 
     async def async_added_to_hass(self) -> None:
         """Restore the last value, which the value never goes below."""
-        if (last := await self.async_get_last_state()) is not None:
-            try:
-                value = float(last.state)
-            except ValueError:
-                value = None
-            if value is not None and math.isfinite(value) and value >= 0:
-                self._restored_floor = value
+        self._restored_floor = await self._async_restored_energy()
         await super().async_added_to_hass()
         self.async_on_remove(
             self.coordinator.async_add_lifetime_listener(self.async_write_ha_state)
+        )
+
+    async def _async_restored_energy(self) -> float | None:
+        """Return the value of the previous run in kWh, or None.
+
+        The stored native value is preferred. Versions up to 2.0.2 stored none,
+        only the state, which is in the unit the user chose for the entity.
+        """
+        value: Any
+        data = await self.async_get_last_sensor_data()
+        if data is not None and data.native_value is not None:
+            value, unit = data.native_value, data.native_unit_of_measurement
+        elif (last := await self.async_get_last_state()) is not None:
+            value, unit = last.state, last.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+        else:
+            return None
+        try:
+            number = float(value)
+        except TypeError, ValueError:
+            return None
+        if unit is not None and unit != UnitOfEnergy.KILO_WATT_HOUR:
+            if unit not in EnergyConverter.VALID_UNITS:
+                return None
+            number = EnergyConverter.convert(number, unit, UnitOfEnergy.KILO_WATT_HOUR)
+        return number if math.isfinite(number) and number >= 0 else None
+
+    @property
+    def extra_restore_state_data(self) -> SensorExtraStoredData:
+        """Return the value to restore, in kWh.
+
+        While the value is unknown the restored one is carried over.
+        """
+        value = self.native_value
+        return SensorExtraStoredData(
+            self._restored_floor if value is None else value,
+            self.native_unit_of_measurement,
         )
 
     @property

@@ -264,6 +264,9 @@
       }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "Šiai paskyrai negrąžintas nė vienas šilumos siurblys. Bandoma dar kartą."
+        },
         "lifetime_sync_running": {
             "message": "Suvartojimo istorija šiuo metu skaitoma. Bandykite dar kartą, kai ji baigsis."
         },

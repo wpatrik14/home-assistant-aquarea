@@ -181,6 +181,7 @@ def _coordinator(interval=60):
     obj._device_info = None
     obj._month_consumption = None
     obj._last_monthly_fetch_time = None
+    obj._monthly_failed_at = None
     obj._consumption_month = None
     obj.consumption_interval = interval
     obj.hass = types.SimpleNamespace(config=types.SimpleNamespace(time_zone="UTC"))

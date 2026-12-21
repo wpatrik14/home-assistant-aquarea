@@ -264,6 +264,9 @@
       }
     },
     "exceptions": {
+        "no_devices": {
+            "message": "Pre tento účet nebolo vrátené žiadne tepelné čerpadlo. Skúša sa to znova."
+        },
         "lifetime_sync_running": {
             "message": "História spotreby sa práve načítava. Skúste to znova po dokončení."
         },

@@ -395,45 +395,24 @@ class HeatPumpClimate(NativeTemperatureCompat, AquareaBaseEntity, ClimateEntity)
         self._start_delayed_refresh(self._schedule_refresh(CLIMATE_DELAY_LONG))
 
     async def async_turn_on(self) -> None:
-        """Turn the entity on and schedule a delayed refresh."""
-        _LOGGER.debug(
-            "Turning on device %s",
-            self.coordinator.device.device_id,
+        """Turn this zone on, in the mode the unit was last in."""
+        device = self.coordinator.device
+        zone = device.zones.get(self._zone_id)
+        if (
+            zone.operation_status == OperationStatus.ON
+            and device.operation_status == OperationStatus.ON
+            # A command that failed may have switched it off all the same.
+            and not device.command_unconfirmed("operation_status")
+            and not device.command_unconfirmed("operation_status", self._zone_id)
+        ):
+            return
+        current = get_hvac_mode_from_ext_op_mode(
+            device.mode, OperationStatus.ON, device.operation_status
         )
-        # Optimistic update (assuming HEAT as default or last mode)
-        old_hvac_mode = self._attr_hvac_mode
-        self._attr_hvac_mode = HVACMode.HEAT
-        self.async_write_ha_state()
-
-        try:
-            await self._async_send_command(self.coordinator.device.turn_on())
-        except Exception:
-            _LOGGER.error("Failed to turn on device, rolling back")
-            self._attr_hvac_mode = old_hvac_mode
-            self.async_write_ha_state()
-            raise
-
-        # Schedule a single delayed refresh (non-blocking)
-        self._start_delayed_refresh(self._schedule_refresh(CLIMATE_DELAY_LONG))
+        await self.async_set_hvac_mode(
+            HVACMode.HEAT if current == HVACMode.OFF else current
+        )
 
     async def async_turn_off(self) -> None:
-        """Turn the entity off and schedule a delayed refresh."""
-        _LOGGER.debug(
-            "Turning off device %s",
-            self.coordinator.device.device_id,
-        )
-        # Optimistic update
-        old_hvac_mode = self._attr_hvac_mode
-        self._attr_hvac_mode = HVACMode.OFF
-        self.async_write_ha_state()
-
-        try:
-            await self._async_send_command(self.coordinator.device.turn_off())
-        except Exception:
-            _LOGGER.error("Failed to turn off device, rolling back")
-            self._attr_hvac_mode = old_hvac_mode
-            self.async_write_ha_state()
-            raise
-
-        # Schedule a single delayed refresh (non-blocking)
-        self._start_delayed_refresh(self._schedule_refresh(CLIMATE_DELAY_LONG))
+        """Turn this zone off; other zones and the tank stay as they are."""
+        await self.async_set_hvac_mode(HVACMode.OFF)

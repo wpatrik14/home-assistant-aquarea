@@ -299,6 +299,9 @@
     },
     "login_backoff": {
       "message": "Panasonic refused the login; the next attempt is at {retry_time}. If this keeps happening, check whether your public IP address is blocked (try another network or a VPN)."
+    },
+    "no_devices": {
+      "message": "No heat pump was returned for this account. Trying again."
     }
   }
 }

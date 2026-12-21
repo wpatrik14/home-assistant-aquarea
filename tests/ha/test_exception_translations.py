@@ -174,9 +174,7 @@ async def test_poll_errors_are_translated(
     await hass.async_block_till_done()
     coordinator = mock_config_entry.runtime_data[DEVICE_ID]
 
-    mock_device.refresh_data.side_effect = side_effect
-    # The token-expired path logs in again and retries once; keep it failing.
-    mock_aquarea_client.get_device.return_value.refresh_data.side_effect = side_effect
+    mock_aquarea_client.get_device.side_effect = side_effect
     await _poll(hass, freezer)
 
     assert not coordinator.last_update_success
@@ -240,7 +238,9 @@ async def test_poll_credential_failure_is_translated(
     await hass.async_block_till_done()
     coordinator = mock_config_entry.runtime_data[DEVICE_ID]
 
-    mock_device.refresh_data.side_effect = aioaquarea.AuthenticationError(code, "x")
+    mock_aquarea_client.get_device.side_effect = aioaquarea.AuthenticationError(
+        code, "x"
+    )
     await _poll(hass, freezer)
 
     err = coordinator.last_exception

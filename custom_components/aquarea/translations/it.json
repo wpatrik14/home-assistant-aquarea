@@ -264,6 +264,9 @@
     }
   },
   "exceptions": {
+    "no_devices": {
+      "message": "Nessuna pompa di calore restituita per questo account. Nuovo tentativo in corso."
+    },
     "lifetime_sync_running": {
       "message": "Lo storico dei consumi è in lettura. Riprova al termine."
     },

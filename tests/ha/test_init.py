@@ -190,7 +190,7 @@ async def test_setup_entry_first_refresh_cloud_error_retries(
     mock_device: MagicMock,
 ) -> None:
     """A failing first poll is retried too, not reported as a loaded entry."""
-    mock_device.refresh_data.side_effect = aioaquarea.RequestFailedError("down")
+    mock_aquarea_client.get_device.side_effect = aioaquarea.RequestFailedError("down")
 
     await _setup(hass, mock_config_entry)
 
@@ -381,7 +381,7 @@ async def test_poll_agreement_not_accepted_is_clear(
     """A poll failing with 4103 logs the accept-in-the-app message, no reauth."""
     await _setup(hass, mock_config_entry)
 
-    mock_device.refresh_data.side_effect = aioaquarea.AgreementNotAcceptedError()
+    mock_aquarea_client.get_device.side_effect = aioaquarea.AgreementNotAcceptedError()
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()

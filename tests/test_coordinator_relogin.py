@@ -3,16 +3,16 @@
 Background
 ----------
 `_async_update_data` logs in first when the client reports it is not logged
-in. When `refresh_data` fails with an `AuthenticationError` (an expired
-token), it logs in again, fetches a fresh device object and retries the
-refresh once. If the retry fails as well, the error goes through the normal
-mapping: bad credentials start reauth (`ConfigEntryAuthFailed`), anything
-else is `UpdateFailed`. A failed consumption fetch only logs a warning; the
-poll still succeeds with the fresh device data.
+in, then reads the device with one `get_device` call. An expired token is the
+library's business (it logs in again, or waits for a just issued one, and
+repeats the request), so the coordinator does not retry on top of that: the
+error goes through the normal mapping. Bad credentials start reauth
+(`ConfigEntryAuthFailed`), anything else is `UpdateFailed`. A failed
+consumption fetch only logs a warning; the poll still succeeds with the fresh
+device data.
 
-These describe current behaviour; they were listed as missing coverage in the
-audit (wpatrik14/fleet-backlog#88). The real `_async_update_data` is loaded
-out of coordinator.py via AST and driven with a stub client.
+The real `_async_update_data` is loaded out of coordinator.py via AST and
+driven with a stub client.
 
 Intentionally dependency-free (stdlib only):
 
@@ -81,14 +81,12 @@ class _Device:
 
     async def refresh_data(self):
         self.client.log.append(f"refresh#{self.number}")
-        if self.client.refresh_errors:
-            raise self.client.refresh_errors.pop(0)
 
 
 class _Client:
-    def __init__(self, is_logged=True, refresh_errors=(), consumption_error=None):
+    def __init__(self, is_logged=True, device_error=None, consumption_error=None):
         self.is_logged = is_logged
-        self.refresh_errors = list(refresh_errors)
+        self.device_error = device_error
         self.consumption_error = consumption_error
         self.log = []
         self.devices = 0
@@ -100,6 +98,8 @@ class _Client:
     async def get_device(self, **kwargs):
         self.devices += 1
         self.log.append(f"get_device#{self.devices}")
+        if self.device_error is not None:
+            raise self.device_error
         return _Device(self, self.devices)
 
     async def get_device_consumption(self, long_id, date_type, date_str):
@@ -218,6 +218,7 @@ def _poll(client):
     obj._device_info = None
     obj._month_consumption = None
     obj._last_monthly_fetch_time = None
+    obj._monthly_failed_at = None
     obj._consumption_month = None
     obj.consumption_interval = 60
     obj.hass = types.SimpleNamespace(config=types.SimpleNamespace(time_zone="UTC"))
@@ -244,7 +245,7 @@ def main():
     obj, result = _poll(client)
     check(
         "logged-in client: no login",
-        client.log == ["get_device#1", "refresh#1", "consumption"],
+        client.log == ["get_device#1", "consumption"],
         f"log={client.log}",
     )
     check(
@@ -267,54 +268,24 @@ def main():
         f"log={client.log}",
     )
 
-    # Token expired during refresh: login, fresh device, retry once.
+    # Token still rejected after the library's own retries: no second try here.
     client = _Client(
-        refresh_errors=[AuthenticationError(AuthenticationErrorCodes.TOKEN_EXPIRED)]
+        device_error=AuthenticationError(AuthenticationErrorCodes.TOKEN_EXPIRED)
     )
     _, result = _poll(client)
     check(
-        "expired token: re-login and retry with a fresh device",
-        client.log
-        == [
-            "get_device#1",
-            "refresh#1",
-            "login",
-            "get_device#2",
-            "refresh#2",
-            "consumption",
-        ],
-        f"log={client.log}",
-    )
-    check(
-        "expired token: poll succeeds with the fresh device",
-        isinstance(result, _Device) and result.number == 2,
-        f"result={result!r}",
-    )
-
-    # Retry fails with the same transient error: UpdateFailed, no third try.
-    client = _Client(
-        refresh_errors=[
-            AuthenticationError(AuthenticationErrorCodes.TOKEN_EXPIRED),
-            AuthenticationError(AuthenticationErrorCodes.TOKEN_EXPIRED),
-        ]
-    )
-    _, result = _poll(client)
-    check(
-        "retry fails again (transient) -> UpdateFailed",
-        result == "UpdateFailed" and client.log.count("login") == 1,
+        "expired token -> UpdateFailed, no extra login or read",
+        result == "UpdateFailed" and client.log == ["get_device#1"],
         f"result={result} log={client.log}",
     )
 
-    # Retry fails because the credentials are now invalid: reauth.
+    # Invalid credentials: reauth.
     client = _Client(
-        refresh_errors=[
-            AuthenticationError(AuthenticationErrorCodes.TOKEN_EXPIRED),
-            AuthenticationError(AuthenticationErrorCodes.INVALID_CREDENTIALS),
-        ]
+        device_error=AuthenticationError(AuthenticationErrorCodes.INVALID_CREDENTIALS)
     )
     _, result = _poll(client)
     check(
-        "retry fails with invalid credentials -> reauth",
+        "invalid credentials -> reauth",
         result == "ConfigEntryAuthFailed",
         f"result={result}",
     )
